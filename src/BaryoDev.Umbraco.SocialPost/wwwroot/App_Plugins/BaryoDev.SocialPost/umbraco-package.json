@@ -8,7 +8,7 @@
       "type": "dashboard",
       "alias": "BaryoDev.SocialPost.Dashboard",
       "name": "Social post",
-      "element": "/App_Plugins/BaryoDev.SocialPost/social-post-dashboard.js",
+      "element": "/App_Plugins/BaryoDev.SocialPost/social-post-dashboard.js?v=0.1.0",
       "weight": -10,
       "meta": {
         "label": "Social post",

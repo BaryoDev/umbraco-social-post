@@ -2,6 +2,7 @@
 
 ## Unreleased
 
+- The social post dashboard uses Umbraco's own UI elements and follows the backoffice theme, including dark and high contrast.
 - Bluesky or LinkedIn answering 2xx without a post id sets the row to "unknown", which Retry refuses, instead of a retryable failure that could post twice.
 - The queue list and the due query page in SQL instead of loading every row.
 - The pinned connector tries every resolved public address, not only the first.
