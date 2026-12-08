@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0
 
 - The social post dashboard uses Umbraco's own UI elements and follows the backoffice theme, including dark and high contrast.
 - Bluesky or LinkedIn answering 2xx without a post id sets the row to "unknown", which Retry refuses, instead of a retryable failure that could post twice.

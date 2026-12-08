@@ -1,14 +1,14 @@
 {
   "$schema": "../../umbraco-package-schema.json",
   "name": "BaryoDev.Umbraco.SocialPost",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "allowTelemetry": false,
   "extensions": [
     {
       "type": "dashboard",
       "alias": "BaryoDev.SocialPost.Dashboard",
       "name": "Social post",
-      "element": "/App_Plugins/BaryoDev.SocialPost/social-post-dashboard.js?v=0.1.0",
+      "element": "/App_Plugins/BaryoDev.SocialPost/social-post-dashboard.js?v=0.2.0",
       "weight": -10,
       "meta": {
         "label": "Social post",
