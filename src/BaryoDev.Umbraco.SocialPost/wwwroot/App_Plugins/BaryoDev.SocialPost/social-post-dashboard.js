@@ -1,12 +1,21 @@
 // Plain custom element with no build step, same approach as the other BaryoDev dashboards.
 const API = "/umbraco/management/api/v1/social-post";
 const BASE = "/App_Plugins/BaryoDev.SocialPost";
+const V = new URL(import.meta.url).search;
+const LOGO = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 134 32" role="img" aria-label="baryo.dev"><rect x="0" y="0" width="32" height="32" rx="8" fill="#0b7a55"/><path d="M9 8v16h7a5 5 0 0 0 0-10h-3" fill="none" stroke="#fbf7ee" stroke-width="3.2" stroke-linecap="round" stroke-linejoin="round"/><circle cx="24" cy="9" r="2.4" fill="#ffcd3c"/><text x="40" y="22" font-family="'Plus Jakarta Sans', system-ui, sans-serif" font-size="18" font-weight="700" fill="currentColor">baryo.dev</text></svg>`;
 
 const Base = await import("@umbraco-cms/backoffice/element-api")
   .then(({ UmbElementMixin }) => UmbElementMixin(HTMLElement))
   .catch(() => HTMLElement);
 
-const STATUS_CLASS = { pending: "warn", sending: "warn", sent: "", failed: "bad", unknown: "bad", cancelled: "mute" };
+const STATUS_CLASS = { pending: "warning", sending: "warning", sent: "positive", failed: "danger", unknown: "danger", cancelled: "default" };
+
+// A uui-tag. The default color is the quiet secondary look, the others are solid.
+function tag(color, text) {
+  return color === "default"
+    ? `<uui-tag look="secondary">${text}</uui-tag>`
+    : `<uui-tag look="primary" color="${color}">${text}</uui-tag>`;
+}
 
 function esc(value) {
   return String(value ?? "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" })[c]);
@@ -111,27 +120,26 @@ class SocialPostDashboard extends Base {
 
   #shell() {
     return `
-      <link rel="stylesheet" href="${BASE}/brand.css">
+      <link rel="stylesheet" href="${BASE}/dashboard.css${V}">
       <div class="sp">
-        <div class="sp-head"><img src="${BASE}/logo.svg" alt="baryo.dev"><span>Social post</span></div>
+        <div class="sp-head">${LOGO}<h1 class="sp-title">Social post</h1></div>
         <div id="sp-banner"></div>
-        <div class="sp-box"><h3>Networks</h3><div id="sp-nets" class="sp-cards"></div></div>
-        <div class="sp-box">
-          <h3>Post now</h3>
-          <div class="sp-row"><label for="sp-content">Content</label>
-            ${this.#hasPicker ? `<umb-input-document id="sp-content" max="1"></umb-input-document>` : `<input id="sp-content" placeholder="Content key (GUID)">`}</div>
-          <div class="sp-row"><label>Networks</label><div id="sp-pick" class="sp-nets"></div>
+        <uui-box headline="Networks"><div id="sp-nets" class="sp-cards"><p class="sp-note"><uui-loader></uui-loader> Loading.</p></div></uui-box>
+        <uui-box headline="Post now">
+          <div class="sp-row"><label class="sp-label" for="sp-content">Content</label>
+            ${this.#hasPicker ? `<umb-input-document id="sp-content" max="1"></umb-input-document>` : `<uui-input id="sp-content" label="Content" placeholder="Content key (GUID)"></uui-input>`}</div>
+          <div class="sp-row"><span class="sp-label">Networks</span><div id="sp-pick" class="sp-nets"></div>
             <div class="sp-note">Leave all unticked to use every enabled network.</div></div>
-          <label class="sp-check"><input type="checkbox" id="sp-force"> Post again even if it was posted before</label>
-          <div class="sp-actions"><button class="sp-btn primary" id="sp-post" type="button">Post now</button>
-            <button class="sp-btn" id="sp-share" type="button">Share links</button></div>
+          <div class="sp-row"><uui-checkbox id="sp-force" label="Post again even if it was posted before">Post again even if it was posted before</uui-checkbox></div>
+          <div class="sp-actions"><uui-button look="primary" color="positive" id="sp-post" label="Post now">Post now</uui-button>
+            <uui-button look="secondary" id="sp-share" label="Share links">Share links</uui-button></div>
           <div id="sp-result"></div>
           <div id="sp-links"></div>
-        </div>
-        <div class="sp-box">
-          <div class="sp-actions"><h3>Queue</h3><button class="sp-btn small" id="sp-refresh" type="button">Refresh</button></div>
+        </uui-box>
+        <uui-box headline="Queue">
+          <div class="sp-actions"><uui-button look="secondary" id="sp-refresh" label="Refresh">Refresh</uui-button></div>
           <div id="sp-queue"></div>
-        </div>
+        </uui-box>
       </div>`;
   }
 
@@ -158,29 +166,29 @@ class SocialPostDashboard extends Base {
 
   #renderBanner() {
     this.querySelector("#sp-banner").innerHTML =
-      (this.#error ? `<div class="sp-err" role="alert">${esc(this.#error)}</div>` : "")
-      + (this.#notice ? `<div class="sp-msg">${esc(this.#notice)}</div>` : "");
+      (this.#error ? `<div class="sp-msg sp-msg--danger" role="alert">${esc(this.#error)}</div>` : "")
+      + (this.#notice ? `<div class="sp-msg sp-msg--positive" role="status">${esc(this.#notice)}</div>` : "");
   }
 
   #renderNetworks() {
     this.querySelector("#sp-nets").innerHTML = this.#networks.map((n) => {
-      const state = !n.enabled ? `<span class="sp-tag mute">Off</span>`
-        : n.configured ? `<span class="sp-tag">On</span>` : `<span class="sp-tag warn">Not configured</span>`;
+      const state = !n.enabled ? tag("default", "Off")
+        : n.configured ? tag("positive", "On") : tag("warning", "Not configured");
       const open = this.#open.has(n.name);
       const form = open ? `
         <div class="sp-row">${n.enabledSource === "config"
           ? `<div class="sp-note">Enabled in configuration.</div>`
-          : `<label class="sp-check"><input type="checkbox" data-enabled ${n.enabled ? "checked" : ""}> Enabled</label>`}</div>
+          : `<uui-checkbox data-enabled label="Enabled" ${n.enabled ? "checked" : ""}>Enabled</uui-checkbox>`}</div>
         ${n.fields.map((f) => this.#field(f)).join("")}
-        <div class="sp-actions"><button class="sp-btn small primary" data-save type="button">Save</button></div>` : "";
+        <div class="sp-actions"><uui-button look="primary" color="positive" data-save label="Save">Save</uui-button></div>` : "";
       return `<div class="sp-card" data-net="${esc(n.name)}">
         <div class="sp-card-head"><span>${esc(n.name)}</span>${state}</div>
         <div class="sp-note">Limit ${n.maxLength} characters</div>
-        <div class="sp-actions"><button class="sp-btn small" data-toggle type="button">${open ? "Close" : "Settings"}</button></div>
+        <div class="sp-actions"><uui-button look="secondary" data-toggle label="${open ? "Close" : "Settings"}">${open ? "Close" : "Settings"}</uui-button></div>
         ${form}</div>`;
     }).join("");
     this.querySelector("#sp-pick").innerHTML = this.#networks.map((n) =>
-      `<label class="sp-check"><input type="checkbox" data-pick="${esc(n.name)}"> ${esc(n.name)}</label>`).join("");
+      `<uui-checkbox data-pick="${esc(n.name)}" label="${esc(n.name)}">${esc(n.name)}</uui-checkbox>`).join("");
   }
 
   #field(f) {
@@ -189,12 +197,12 @@ class SocialPostDashboard extends Base {
     const id = `sp-f-${f.key}`;
     if (f.secret) {
       // A stored secret is never sent back. The field only says whether one is set.
-      return `<div class="sp-row"><label for="${id}">${esc(f.label)} <span class="sp-tag ${f.isSet ? "" : "warn"}">${f.isSet ? "set" : "not set"}</span>${fromConfig ? ` <span class="sp-note">${note}</span>` : ""}</label>
-        <input id="${id}" data-key="${esc(f.key)}" type="password" autocomplete="new-password" ${fromConfig ? "disabled" : ""} placeholder="${f.isSet ? "Leave blank to keep it" : ""}">
-        ${f.isSet && !fromConfig ? `<label class="sp-check"><input type="checkbox" data-clear="${esc(f.key)}"> Remove the stored value</label>` : ""}</div>`;
+      return `<div class="sp-row"><label class="sp-label" for="${id}">${esc(f.label)} ${f.isSet ? tag("positive", "set") : tag("warning", "not set")}${fromConfig ? ` <span class="sp-note">${note}</span>` : ""}</label>
+        <uui-input id="${id}" data-key="${esc(f.key)}" label="${esc(f.label)}" type="password" autocomplete="new-password" ${fromConfig ? "disabled" : ""} placeholder="${f.isSet ? "Leave blank to keep it" : ""}"></uui-input>
+        ${f.isSet && !fromConfig ? `<uui-checkbox data-clear="${esc(f.key)}" label="Remove the stored value">Remove the stored value</uui-checkbox>` : ""}</div>`;
     }
-    return `<div class="sp-row"><label for="${id}">${esc(f.label)}${fromConfig ? ` <span class="sp-note">${note}</span>` : ""}</label>
-      <input id="${id}" data-key="${esc(f.key)}" value="${esc(f.value ?? "")}" ${fromConfig ? "disabled" : ""}></div>`;
+    return `<div class="sp-row"><label class="sp-label" for="${id}">${esc(f.label)}${fromConfig ? ` <span class="sp-note">${note}</span>` : ""}</label>
+      <uui-input id="${id}" data-key="${esc(f.key)}" label="${esc(f.label)}" value="${esc(f.value ?? "")}" ${fromConfig ? "disabled" : ""}></uui-input></div>`;
   }
 
   async #onNetworkClick(e) {
@@ -208,9 +216,9 @@ class SocialPostDashboard extends Base {
     }
     if (!e.target.closest("[data-save]")) return;
     const values = {};
-    for (const input of card.querySelectorAll("input[data-key]:not(:disabled)")) values[input.dataset.key] = input.value;
-    const clear = [...card.querySelectorAll("input[data-clear]:checked")].map((c) => c.dataset.clear);
-    const enabledBox = card.querySelector("input[data-enabled]");
+    for (const input of card.querySelectorAll("uui-input[data-key]:not([disabled])")) values[input.dataset.key] = input.value;
+    const clear = [...card.querySelectorAll("uui-checkbox[data-clear]")].filter((c) => c.checked).map((c) => c.dataset.clear);
+    const enabledBox = card.querySelector("uui-checkbox[data-enabled]");
     try {
       await call(this, `/networks/${encodeURIComponent(name)}`, "PUT", { enabled: enabledBox ? enabledBox.checked : null, values, clear });
       this.#notice = `${name} saved.`;
@@ -232,19 +240,19 @@ class SocialPostDashboard extends Base {
     const rows = this.#queue.map((r) => {
       const link = safeHref(r.remoteUrl);
       const next = r.status === "pending" ? new Date(r.nextAttemptUtc).toLocaleString() : "";
-      return `<tr data-id="${r.id}">
-        <td>${esc(r.title)}</td><td>${esc(r.network)}</td>
-        <td><span class="sp-tag ${STATUS_CLASS[r.status] ?? ""}">${esc(r.status)}</span>${r.lastError ? `<div class="sp-note">${esc(r.lastError)}</div>` : ""}</td>
-        <td>${r.attempts}</td><td>${esc(next)}</td>
-        <td>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open</a>` : ""}</td>
-        <td class="sp-actions">${r.status === "failed" || r.status === "cancelled" ? `<button class="sp-btn small" data-retry type="button">Retry</button>` : ""}
-          ${r.status === "pending" ? `<button class="sp-btn small" data-cancel type="button">Cancel</button>` : ""}</td></tr>`;
+      return `<uui-table-row data-id="${r.id}">
+        <uui-table-cell>${esc(r.title)}</uui-table-cell><uui-table-cell>${esc(r.network)}</uui-table-cell>
+        <uui-table-cell>${tag(STATUS_CLASS[r.status] ?? "positive", esc(r.status))}${r.lastError ? `<div class="sp-note">${esc(r.lastError)}</div>` : ""}</uui-table-cell>
+        <uui-table-cell>${r.attempts}</uui-table-cell><uui-table-cell>${esc(next)}</uui-table-cell>
+        <uui-table-cell>${link ? `<a href="${esc(link)}" target="_blank" rel="noopener noreferrer">Open</a>` : ""}</uui-table-cell>
+        <uui-table-cell><div class="sp-actions">${r.status === "failed" || r.status === "cancelled" ? `<uui-button look="secondary" data-retry label="Retry">Retry</uui-button>` : ""}
+          ${r.status === "pending" ? `<uui-button look="secondary" data-cancel label="Cancel">Cancel</uui-button>` : ""}</div></uui-table-cell></uui-table-row>`;
     }).join("");
-    host.innerHTML = `<table class="sp-table"><thead><tr><th>Title</th><th>Network</th><th>Status</th><th>Tries</th><th>Next try</th><th>Post</th><th></th></tr></thead><tbody>${rows}</tbody></table>`;
+    host.innerHTML = `<div class="sp-scroll"><uui-table><uui-table-head><uui-table-head-cell>Title</uui-table-head-cell><uui-table-head-cell>Network</uui-table-head-cell><uui-table-head-cell>Status</uui-table-head-cell><uui-table-head-cell>Tries</uui-table-head-cell><uui-table-head-cell>Next try</uui-table-head-cell><uui-table-head-cell>Post</uui-table-head-cell><uui-table-head-cell></uui-table-head-cell></uui-table-head>${rows}</uui-table></div>`;
   }
 
   async #onQueueClick(e) {
-    const row = e.target.closest("tr[data-id]");
+    const row = e.target.closest("uui-table-row[data-id]");
     const action = e.target.closest("[data-retry]") ? "retry" : e.target.closest("[data-cancel]") ? "cancel" : null;
     if (!row || !action) return;
     try {
@@ -276,22 +284,22 @@ class SocialPostDashboard extends Base {
       const names = { x: "X", facebook: "Facebook", linkedin: "LinkedIn" };
       host.innerHTML = `<div class="sp-actions">${Object.entries(info.links).map(([key, href]) => {
         const safe = safeHref(href);
-        return safe ? `<a class="sp-btn small" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(names[key] ?? key)}</a>` : "";
+        return safe ? `<a class="sp-link" href="${esc(safe)}" target="_blank" rel="noopener noreferrer">${esc(names[key] ?? key)}</a>` : "";
       }).join("")}</div>`;
       // Added by script, so it never shows without JavaScript or without clipboard access.
       if (navigator.clipboard?.writeText) {
-        const copy = document.createElement("button");
-        copy.type = "button";
-        copy.className = "sp-btn small";
-        copy.textContent = "Copy link";
+        const copy = document.createElement("uui-button");
+        const say = (text) => { copy.textContent = text; copy.setAttribute("label", text); };
+        copy.setAttribute("look", "secondary");
+        say("Copy link");
         copy.addEventListener("click", async () => {
           try {
             await navigator.clipboard.writeText(`${info.text}\n${info.url}`);
-            copy.textContent = "Copied";
+            say("Copied");
           } catch {
-            copy.textContent = "Copy failed";
+            say("Copy failed");
           }
-          setTimeout(() => { copy.textContent = "Copy link"; }, 2000);
+          setTimeout(() => { say("Copy link"); }, 2000);
         });
         host.querySelector(".sp-actions").append(copy);
       }
@@ -311,7 +319,7 @@ class SocialPostDashboard extends Base {
     }
     const body = {
       contentKey: raw,
-      networks: [...this.querySelectorAll("input[data-pick]:checked")].map((c) => c.dataset.pick),
+      networks: [...this.querySelectorAll("uui-checkbox[data-pick]")].filter((c) => c.checked).map((c) => c.dataset.pick),
       force: this.querySelector("#sp-force").checked,
     };
     try {
